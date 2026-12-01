@@ -93,14 +93,17 @@
                 <ul class="list-unstyled small mb-2">
                     <li>
                         <i class="bi bi-person-badge-fill text-primary"></i>
+						<strong>Руководитель: </strong>
                         <span data-field="supervisor"></span>
                     </li>
                     <li>
                         <i class="bi bi-building-fill text-primary"></i>
+						<strong>Факультет: </strong>
                         <span data-field="faculty"></span>
                     </li>
                     <li data-field="studentRow" style="display:none;">
                         <i class="bi bi-person-fill text-primary"></i>
+						<strong>Студент: </strong>
                         <span data-field="student"></span>
                     </li>
                 </ul>
@@ -139,12 +142,12 @@
         <details class="mt-3">
           <summary class="text-muted small">Тестовые аккаунты</summary>
           <small class="text-muted">
-            Студент 1: student1@campus.ru / 123456<br>
-            Студент 2: student2@campus.ru / 654321<br>
-			Студент 3: student3@campus.ru / 567890<br>
-			Студент 4: student4@campus.ru / 098765<br>
-            Руководитель 1: supervisor1@campus.ru / 345678<br>
-            Руководитель 2: supervisor2@campus.ru / 876543
+            Студент 1: student1@campus.ru / 123456 (Иван Петров)<br>
+            Студент 2: student2@campus.ru / 654321 (Пётр Иванов)<br>
+			Студент 3: student3@campus.ru / 567890 (Мария Кузнецова)<br>
+			Студент 4: student4@campus.ru / 098765 (Дмитрий Соколов)<br>
+            Руководитель 1: supervisor1@campus.ru / 345678 (Анна Смирнова)<br>
+            Руководитель 2: supervisor2@campus.ru / 876543 (Олег Дроздов)
           </small>
         </details>
       </div>
@@ -154,7 +157,7 @@
 
 <!-- Модальное окно профиля пользователя -->
 <div class="modal fade" id="profileModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">Профиль пользователя</h5>
@@ -163,45 +166,52 @@
 
                 <!-- Шаблон профиля -->
                 <template id="profileTemplate">
-                    <div class="text-center mb-3">
-                        <div class="profile-avatar">
-                            <i class="bi bi-person-fill"></i>
-                        </div>
-                        <h4 data-field="fullName"></h4>
-                        <span class="badge" data-field="role"></span>
-                    </div>
-                    <hr>
-                    <table class="table table-borderless profile-table">
-                        <tr>
-                            <td><i class="bi bi-envelope-fill text-primary"></i> <strong>Email:</strong></td>
-                            <td data-field="email"></td>
-                        </tr>
-                        <tr>
-                            <td><i class="bi bi-person-badge-fill text-primary"></i> <strong>ФИО:</strong></td>
-                            <td data-field="fullName"></td>
-                        </tr>
-                        <!-- Строки только для студента -->
-                        <tr data-field="groupRow">
-                            <td><i class="bi bi-people-fill text-primary"></i> <strong>Группа:</strong></td>
-                            <td data-field="group"></td>
-                        </tr>
-                        <tr data-field="courseRow">
-                            <td><i class="bi bi-calendar-fill text-primary"></i> <strong>Курс:</strong></td>
-                            <td data-field="course"></td>
-                        </tr>
-                        <tr data-field="facultyRow">
-                            <td><i class="bi bi-building-fill text-primary"></i> <strong>Факультет:</strong></td>
-                            <td data-field="faculty"></td>
-                        </tr>
-                        <tr>
-                            <td colspan="2"><hr></td>
-                        </tr>
-                        <tr>
-                            <td><i class="bi bi-calendar-date-fill text-primary"></i> <strong>ID пользователя:</strong></td>
-                            <td><small class="text-muted" data-field="userId"></small></td>
-                        </tr>
-                    </table>
-                </template>
+					<div class="text-center mb-3">
+						<div class="profile-avatar">
+							<i class="bi bi-person-fill"></i>
+						</div>
+						<h4 data-field="fullName"></h4>
+						<span class="badge" data-field="role"></span>
+					</div>
+					<hr>
+					<table class="table table-borderless profile-table">
+						<tr>
+							<td><i class="bi bi-envelope-fill text-primary"></i> <strong>Email:</strong></td>
+							<td data-field="email"></td>
+						</tr>
+						<tr>
+							<td><i class="bi bi-hash text-primary"></i> <strong>ID пользователя:</strong></td>
+							<td><small class="text-muted" data-field="userId"></small></td>
+						</tr>
+						<tr>
+							<td><i class="bi bi-person-badge-fill text-primary"></i> <strong>ФИО:</strong></td>
+							<td data-field="fullName"></td>
+						</tr>
+						<!-- Строки только для студента -->
+						<tr data-field="groupRow">
+							<td><i class="bi bi-people-fill text-primary"></i> <strong>Группа:</strong></td>
+							<td data-field="group"></td>
+						</tr>
+						<tr data-field="courseRow">
+							<td><i class="bi bi-calendar-fill text-primary"></i> <strong>Курс:</strong></td>
+							<td data-field="course"></td>
+						</tr>
+						<tr data-field="facultyRow">
+							<td><i class="bi bi-building-fill text-primary"></i> <strong>Факультет:</strong></td>
+							<td data-field="faculty"></td>
+						</tr>
+						<tr>
+							<td colspan="2"><hr></td>
+						</tr>
+						<!-- Блок ВКР -->
+						<tr>
+							<td colspan="2">
+								<h6 class="mb-2"><i class="bi bi-journal-text text-primary"></i> ВКР</h6>
+								<div data-field="thesisBlock" class="small"></div>
+							</td>
+						</tr>
+					</table>
+				</template>
 
             </div>
             <div class="modal-footer">
@@ -209,6 +219,25 @@
             </div>
         </div>
     </div>
+</div>
+
+<!-- Модальное окно темы ВКР -->
+<div class="modal fade" id="thesisModal" tabindex="-1" aria-labelledby="thesisModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="thesisModalLabel">
+          <i class="bi bi-journal-text"></i> Тема ВКР
+        </h5>
+      </div>
+      <div class="modal-body" id="thesisModalContent">
+
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- Модальное окно уведомлений -->
