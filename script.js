@@ -262,9 +262,69 @@ function showUserProfile() {
     roleEl.textContent = isStudent ? 'Студент' : 'Руководитель';
     roleEl.classList.add(isStudent ? 'bg-primary' : 'bg-success');
 
-    // Общие поля
+	// Общие поля
     $('email').textContent  = currentUser.email;
     $('userId').textContent = currentUser.id;
+
+    // Блок ВКР
+	const thesisBlock = $('thesisBlock');
+    if (isStudent) {
+        const takenTopic = topics.find(t => t.student_id === currentUser.id);
+        if (takenTopic) {
+            thesisBlock.innerHTML = `<a href="#" class="thesis-link" data-topic-id="${takenTopic.id}">${escapeHtml(takenTopic.title)}</a>`;
+            thesisBlock.querySelector('.thesis-link').addEventListener('click', (e) => {
+                e.preventDefault();
+                openThesisModal(takenTopic.id);
+            });
+        } else {
+            thesisBlock.innerHTML = '<span class="text-muted">Тема не выбрана</span>';
+        }
+    } else {
+        // Руководитель: все темы, которые он ведёт
+        const supervisorTopics = topics.filter(t => t.supervisor_id === currentUser.id);
+        if (supervisorTopics.length > 0) {
+            const list = document.createElement('ul');
+            list.className = 'list-unstyled mb-0';
+            supervisorTopics.forEach(t => {
+                const li = document.createElement('li');
+                li.className = 'mb-1';
+
+                const link = document.createElement('a');
+                link.href = '#';
+                link.className = 'thesis-link';
+                link.dataset.topicId = t.id;
+                link.textContent = t.title;
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    openThesisModal(t.id);
+                });
+                li.appendChild(link);
+
+                // Бейдж статуса
+                const badge = document.createElement('span');
+                badge.className = 'badge ms-2 ' + (t.status === 'open' ? 'bg-success' : 'bg-secondary');
+                badge.textContent = t.status === 'open' ? 'Свободна' : 'Занята';
+                li.appendChild(badge);
+
+                // Студент, если тема занята
+                if (t.student_id) {
+                    const s = users.find(u => u.id === t.student_id);
+                    if (s) {
+                        const studentSpan = document.createElement('span');
+                        studentSpan.className = 'text-muted small ms-2';
+                        studentSpan.textContent = '— ' + s.full_name;
+                        li.appendChild(studentSpan);
+                    }
+                }
+
+                list.appendChild(li);
+            });
+            thesisBlock.innerHTML = '';
+            thesisBlock.appendChild(list);
+        } else {
+            thesisBlock.innerHTML = '<span class="text-muted">Темы не закреплены</span>';
+        }
+    }
 
     // Поля только для студента
     if (isStudent) {
@@ -294,6 +354,21 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
+
+// ---------- Тема ВКР, закрепленная за студентом ----------
+function openThesisModal(topicId) {
+    const topic = topics.find(t => t.id === topicId);
+    if (!topic) return;
+
+    const container = document.getElementById('thesisModalContent');
+    if (!container) return;
+
+    container.innerHTML = '';
+
+	bootstrap.Modal.getInstance(document.getElementById('profileModal'))?.hide();
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('thesisModal')).show();
+}
 
 // ---------- Темы ВКР ----------
 function showTopics() {
