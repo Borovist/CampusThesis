@@ -230,9 +230,46 @@
           <i class="bi bi-journal-text"></i> Тема ВКР
         </h5>
       </div>
-      <div class="modal-body" id="thesisModalContent">
 
-      </div>
+      <div class="modal-body" id="thesisModalContent"></div>
+
+      <!-- Шаблон рабочей области ВКР -->
+      <template id="thesisWorkspaceTemplate">
+        <div class="thesis-workspace">
+          <div class="mb-3">
+            <h5 data-field="title"></h5>
+            <p class="text-muted small mb-1" data-field="description"></p>
+            <div class="small">
+              <i class="bi bi-person-badge-fill text-primary"></i>
+              <strong>Руководитель:</strong> <span data-field="supervisor"></span>
+              <span class="mx-2">|</span>
+              <i class="bi bi-building-fill text-primary"></i>
+              <strong>Факультет:</strong> <span data-field="faculty"></span>
+            </div>
+          </div>
+
+          <hr>
+
+          <h6 class="mb-3"><i class="bi bi-list-check text-primary"></i> Этапы работы</h6>
+          <div data-field="stages" class="stages-list"></div>
+
+          <div class="mt-3" data-field="supervisorActions" style="display:none;">
+            <hr>
+            <h6 class="mb-2"><i class="bi bi-chat-left-text text-primary"></i> Отзыв руководителя</h6>
+            <textarea class="form-control mb-2" data-field="reviewComment" rows="2"
+                      placeholder="Комментарий к этапу..."></textarea>
+            <div class="d-flex gap-2">
+              <button class="btn btn-success btn-sm" data-field="approveStage">
+                <i class="bi bi-check2"></i> Одобрить этап
+              </button>
+              <button class="btn btn-outline-warning btn-sm" data-field="reworkStage">
+                <i class="bi bi-arrow-counterclockwise"></i> Доработать
+              </button>
+            </div>
+          </div>
+        </div>
+      </template>
+
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
       </div>
