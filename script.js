@@ -5,6 +5,41 @@ let currentUser = JSON.parse(sessionStorage.getItem('currentUser') || 'null');
 let applications = JSON.parse(localStorage.getItem('applications') || '[]');
 let notifications = JSON.parse(localStorage.getItem('notifications') || '[]');
 
+
+
+// Этапы ВКР (пока везде одно задание — «отправить файл»)
+const STAGES = [
+  { key: 'plan',        title: 'План работы',              task: 'Отправить файл' },
+  { key: 'chapter1',    title: 'Первая глава',             task: 'Отправить файл' },
+  { key: 'chapter2',    title: 'Вторая глава',             task: 'Отправить файл' },
+  { key: 'fulltext',    title: 'Полный текст',             task: 'Отправить файл' },
+  { key: 'normcontrol', title: 'Нормоконтроль',            task: 'Отправить файл' },
+  { key: 'predefense',  title: 'Предзащита',               task: 'Отправить файл' },
+  { key: 'defense',     title: 'Защита',                   task: 'Отправить файл' }
+];
+
+function getStagesState(topicId) {
+  const key = 'thesis_stages_' + topicId;
+  let state = JSON.parse(localStorage.getItem(key) || 'null');
+  if (!state) {
+    state = STAGES.map(s => ({
+      key: s.key,
+      status: 'pending',      // pending | submitted | approved | rework
+      file_name: null,
+      comment: null,
+      updated_at: null
+    }));
+    localStorage.setItem(key, JSON.stringify(state));
+  }
+  return state;
+}
+
+function saveStagesState(topicId, state) {
+  localStorage.setItem('thesis_stages_' + topicId, JSON.stringify(state));
+}
+
+
+
 // ---------- Тестовые данные ----------
 function initData() {
 	// Пользователи
@@ -357,17 +392,192 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ---------- Тема ВКР, закрепленная за студентом ----------
 function openThesisModal(topicId) {
-    const topic = topics.find(t => t.id === topicId);
-    if (!topic) return;
+  const topic = topics.find(t => t.id === topicId);
+  if (!topic) return;
 
-    const container = document.getElementById('thesisModalContent');
-    if (!container) return;
+  const container = document.getElementById('thesisModalContent');
+  const template = document.getElementById('thesisWorkspaceTemplate');
+  if (!container || !template) return;
 
-    container.innerHTML = '';
+  const isSupervisor = currentUser &&
+        (currentUser.role === 'supervisor' && topic.supervisor_id === currentUser.id);
+  const isOwnerStudent = currentUser &&
+        (currentUser.role === 'student' && topic.student_id === currentUser.id);
 
-	bootstrap.Modal.getInstance(document.getElementById('profileModal'))?.hide();
+  // Доступ: руководитель темы, студент-владелец, либо тема свободна (просмотр)
+  const canView = isSupervisor || isOwnerStudent || topic.status === 'open';
 
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('thesisModal')).show();
+  container.innerHTML = '';
+
+  const node = template.content.cloneNode(true);
+  const $ = (field) => node.querySelector(`[data-field="${field}"]`);
+
+  $('title').textContent = topic.title;
+  $('description').textContent = topic.description;
+  $('supervisor').textContent = topic.supervisor;
+  $('faculty').textContent = topic.faculty;
+
+  const stagesEl = $('stages');
+  const state = getStagesState(topic.id);
+
+  // Находим первый незавершённый этап для студента
+  const firstActiveIdx = state.findIndex(s => s.status !== 'approved');
+
+  state.forEach((st, idx) => {
+    const meta = STAGES[idx];
+    const item = document.createElement('div');
+    item.className = 'stage-item border rounded p-3 mb-2';
+
+    const statusBadge = {
+      pending:   '<span class="badge bg-secondary">Не начат</span>',
+      submitted: '<span class="badge bg-info text-dark">На проверке</span>',
+      approved:  '<span class="badge bg-success">Одобрено</span>',
+      rework:    '<span class="badge bg-warning text-dark">Доработать</span>'
+    }[st.status] || '';
+
+    let actionsHtml = '';
+
+    // Студент: загрузка файла (только для активного этапа и если он не на проверке)
+    if (isOwnerStudent && idx === firstActiveIdx && st.status !== 'submitted') {
+      actionsHtml = `
+        <div class="mt-2">
+          <input type="file" class="form-control form-control-sm mb-2" data-file-input="${st.key}">
+          <button class="btn btn-primary btn-sm" data-upload="${st.key}">
+            <i class="bi bi-upload"></i> ${meta.task}
+          </button>
+        </div>`;
+    }
+
+    // Руководитель: действия по проверке
+    if (isSupervisor && st.status === 'submitted') {
+      actionsHtml = `
+        <div class="mt-2 d-flex gap-2">
+          <button class="btn btn-success btn-sm" data-approve="${st.key}">
+            <i class="bi bi-check2"></i> Одобрить
+          </button>
+          <button class="btn btn-outline-warning btn-sm" data-rework="${st.key}">
+            <i class="bi bi-arrow-counterclockwise"></i> Доработать
+          </button>
+        </div>`;
+    }
+
+    item.innerHTML = `
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <strong>${idx + 1}. ${escapeHtml(meta.title)}</strong>
+          <div class="small text-muted">
+            <i class="bi bi-clipboard-check"></i> Задание: ${escapeHtml(meta.task)}
+          </div>
+          ${st.file_name ? `<div class="small mt-1"><i class="bi bi-paperclip"></i> ${escapeHtml(st.file_name)}</div>` : ''}
+          ${st.comment ? `<div class="small text-muted mt-1"><i class="bi bi-chat-left-text"></i> ${escapeHtml(st.comment)}</div>` : ''}
+        </div>
+        ${statusBadge}
+      </div>
+      ${actionsHtml}
+    `;
+
+    stagesEl.appendChild(item);
+  });
+
+  // Блок руководителя (общий отзыв к текущему этапу)
+  if (isSupervisor) {
+    const supBlock = $('supervisorActions');
+    supBlock.style.display = '';
+    const activeStage = state[firstActiveIdx] || state[state.length - 1];
+
+    $('approveStage').addEventListener('click', () => {
+      const comment = $('reviewComment').value.trim();
+      updateStage(topic.id, activeStage.key, 'approved', comment);
+    });
+    $('reworkStage').addEventListener('click', () => {
+      const comment = $('reviewComment').value.trim();
+      updateStage(topic.id, activeStage.key, 'rework', comment);
+    });
+  }
+
+  container.appendChild(node);
+
+  // Привязка кнопок загрузки (студент)
+  container.querySelectorAll('[data-upload]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const stageKey = btn.dataset.upload;
+      const input = container.querySelector(`[data-file-input="${stageKey}"]`);
+      if (!input || !input.files.length) {
+        showNotification('Выберите файл для загрузки', 'danger');
+        return;
+      }
+      uploadStageFile(topic.id, stageKey, input.files[0].name);
+    });
+  });
+
+  // Привязка кнопок проверки (руководитель)
+  container.querySelectorAll('[data-approve]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const comment = container.querySelector('[data-field="reviewComment"]')?.value.trim();
+      updateStage(topic.id, btn.dataset.approve, 'approved', comment);
+    });
+  });
+  container.querySelectorAll('[data-rework]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const comment = container.querySelector('[data-field="reviewComment"]')?.value.trim();
+      updateStage(topic.id, btn.dataset.rework, 'rework', comment);
+    });
+  });
+
+  bootstrap.Modal.getInstance(document.getElementById('profileModal'))?.hide();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('thesisModal')).show();
+}
+
+function uploadStageFile(topicId, stageKey, fileName) {
+  if (!currentUser || currentUser.role !== 'student') return;
+  const state = getStagesState(topicId);
+  const idx = state.findIndex(s => s.key === stageKey);
+  if (idx < 0) return;
+
+  state[idx].status = 'submitted';
+  state[idx].file_name = fileName;
+  state[idx].updated_at = new Date().toISOString();
+  saveStagesState(topicId, state);
+
+  const topic = topics.find(t => t.id === topicId);
+  if (topic) {
+    addNotification(
+      topic.supervisor_id,
+      `${currentUser.full_name} загрузил файл по этапу «${STAGES[idx].title}» (тема «${topic.title}»)`,
+      'stage',
+      null
+    );
+  }
+
+  showNotification('Файл отправлен руководителю');
+  openThesisModal(topicId);
+}
+
+function updateStage(topicId, stageKey, newStatus, comment) {
+  const state = getStagesState(topicId);
+  const idx = state.findIndex(s => s.key === stageKey);
+  if (idx < 0) return;
+
+  state[idx].status = newStatus;
+  state[idx].comment = comment || null;
+  state[idx].updated_at = new Date().toISOString();
+  saveStagesState(topicId, state);
+
+  const topic = topics.find(t => t.id === topicId);
+  if (!topic) return;
+
+  if (topic.student_id) {
+    const msg = newStatus === 'approved'
+      ? `Этап «${STAGES[idx].title}» одобрен руководителем`
+      : `Этап «${STAGES[idx].title}» отправлен на доработку${comment ? ': ' + comment : ''}`;
+    addNotification(topic.student_id, msg, newStatus === 'approved' ? 'approved' : 'rework');
+  }
+
+  showNotification(newStatus === 'approved' ? 'Этап одобрен' : 'Этап отправлен на доработку');
+  openThesisModal(topicId);
+  if (currentUser.role === 'supervisor') {
+    setTimeout(showNotifications, 300);
+  }
 }
 
 // ---------- Темы ВКР ----------
@@ -622,6 +832,11 @@ function approveApplication(appId) {
     localStorage.setItem('applications', JSON.stringify(applications));
     localStorage.setItem('topics', JSON.stringify(topics));
 
+
+
+	getStagesState(topic.id); // инициализируем этапы для новой темы
+
+
     // Уведомляем студента
     addNotification(app.student_id, `Ваша заявка на тему «${topic.title}» одобрена`, 'approved');
 
@@ -659,6 +874,9 @@ document.getElementById('applyFilters')?.addEventListener('click', showTopics);
 document.getElementById('search')?.addEventListener('input', showTopics);
 document.getElementById('program')?.addEventListener('change', showTopics);
 document.getElementById('status')?.addEventListener('change', showTopics);
+
+
+
 
 
 // ---------- Старт ----------
