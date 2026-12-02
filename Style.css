@@ -143,3 +143,17 @@ body {
 #notificationsContent .border.rounded:hover {
     background-color: #f8f9fa;
 }
+
+/* Рабочая область ВКР */
+.thesis-workspace .stage-item {
+    background: #fff;
+    transition: background-color .2s;
+}
+
+.thesis-workspace .stage-item:hover {
+    background: #f8f9fa;
+}
+
+.thesis-workspace .stage-item input[type="file"] {
+    max-width: 320px;
+}
