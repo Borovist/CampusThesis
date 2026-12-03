@@ -5,16 +5,62 @@ let currentUser = JSON.parse(sessionStorage.getItem('currentUser') || 'null');
 let applications = JSON.parse(localStorage.getItem('applications') || '[]');
 let notifications = JSON.parse(localStorage.getItem('notifications') || '[]');
 
-// Этапы ВКР (пока везде одно задание — «отправить файл»)
+// ---------- Этапы ВКР с дедлайнами ----------
+// Демо: первые 2 этапа просрочены, остальные — впереди.
 const STAGES = [
-  { key: 'plan',        title: 'План работы',              task: 'Отправить файл' },
-  { key: 'chapter1',    title: 'Первая глава',             task: 'Отправить файл' },
-  { key: 'chapter2',    title: 'Вторая глава',             task: 'Отправить файл' },
-  { key: 'fulltext',    title: 'Полный текст',             task: 'Отправить файл' },
-  { key: 'normcontrol', title: 'Нормоконтроль',            task: 'Отправить файл' },
-  { key: 'predefense',  title: 'Предзащита',               task: 'Отправить файл' },
-  { key: 'defense',     title: 'Защита',                   task: 'Отправить файл' }
+  { key: 'plan',        title: 'План работы',   task: 'Отправить файл', deadline: '2026-11-20' }, // просрочен
+  { key: 'chapter1',    title: 'Первая глава',  task: 'Отправить файл', deadline: '2026-12-01' }, // просрочен
+  { key: 'chapter2',    title: 'Вторая глава',  task: 'Отправить файл', deadline: '2026-12-10' }, 
+  { key: 'fulltext',    title: 'Полный текст',  task: 'Отправить файл', deadline: '2026-12-15' }, 
+  { key: 'normcontrol', title: 'Нормоконтроль', task: 'Отправить файл', deadline: '2026-12-18' }, 
+  { key: 'predefense',  title: 'Предзащита',    task: 'Отправить файл', deadline: '2026-12-22' }, 
+  { key: 'defense',     title: 'Защита',        task: 'Отправить файл', deadline: '2026-12-25' }  
 ];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function parseDeadline(dateStr) {
+  // dateStr: 'YYYY-MM-DD' — считаем концом дня (23:59:59)
+  if (!dateStr) return null;
+  const d = new Date(dateStr + 'T23:59:59');
+  return isNaN(d.getTime()) ? null : d;
+}
+function daysLeft(dateStr) {
+  const d = parseDeadline(dateStr);
+  if (!d) return null;
+  const now = new Date();
+  return Math.ceil((d - now) / DAY_MS);
+}
+function formatDeadline(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr + 'T00:00:00');
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+// Возвращает { text, cssClass } для бейджа дедлайна
+function deadlineBadge(dateStr, status) {
+  const left = daysLeft(dateStr);
+  if (left === null) return { text: '', cssClass: '' };
+
+  // Если этап уже одобрен — дедлайн неактуален
+  if (status === 'approved') {
+    return { text: `до ${formatDeadline(dateStr)}`, cssClass: 'text-muted' };
+  }
+
+  if (left < 0) {
+    return { text: `Просрочено на ${Math.abs(left)} дн.`, cssClass: 'badge bg-danger' };
+  }
+  if (left === 0) {
+    return { text: 'Сегодня последний день', cssClass: 'badge bg-danger' };
+  }
+  if (left === 1) {
+    return { text: 'Остался 1 день', cssClass: 'badge bg-warning text-dark' };
+  }
+  if (left <= 3) {
+    return { text: `Осталось ${left} дн.`, cssClass: 'badge bg-warning text-dark' };
+  }
+  return { text: `Осталось ${left} дн.`, cssClass: 'badge bg-success' };
+}
 
 function getStagesState(topicId) {
   const key = 'thesis_stages_' + topicId;
@@ -284,15 +330,16 @@ function showUserProfile() {
 
     const isStudent = currentUser.role === 'student';
 
-    // Клонируем шаблон
-    const node = template.content.cloneNode(true);
-    const $ = (field) => node.querySelector(`[data-field="${field}"]`);
+	// Клонируем шаблон
+	const node = template.content.cloneNode(true);
+	const $ = (field) => node.querySelector(`[data-field="${field}"]`);
+	const $$ = (field) => node.querySelectorAll(`[data-field="${field}"]`);
 
-    // Заголовок и роль
-    $('fullName').textContent = currentUser.full_name;
-    const roleEl = $('role');
-    roleEl.textContent = isStudent ? 'Студент' : 'Руководитель';
-    roleEl.classList.add(isStudent ? 'bg-primary' : 'bg-success');
+	// Заголовок и роль
+	$$('fullName').forEach(el => el.textContent = currentUser.full_name);
+	const roleEl = $('role');
+	roleEl.textContent = isStudent ? 'Студент' : 'Руководитель';
+	roleEl.classList.add(isStudent ? 'bg-primary' : 'bg-success');
 
 	// Общие поля
     $('email').textContent  = currentUser.email;
@@ -420,61 +467,98 @@ function openThesisModal(topicId) {
   // Находим первый незавершённый этап для студента
   const firstActiveIdx = state.findIndex(s => s.status !== 'approved');
 
-  state.forEach((st, idx) => {
-    const meta = STAGES[idx];
-    const item = document.createElement('div');
-    item.className = 'stage-item border rounded p-3 mb-2';
+	state.forEach((st, idx) => {
+	  const meta = STAGES[idx];
+	  const item = document.createElement('div');
+	  item.className = 'stage-item border rounded p-3 mb-2';
 
-    const statusBadge = {
-      pending:   '<span class="badge bg-secondary">Не начат</span>',
-      submitted: '<span class="badge bg-info text-dark">На проверке</span>',
-      approved:  '<span class="badge bg-success">Одобрено</span>',
-      rework:    '<span class="badge bg-warning text-dark">Доработать</span>'
-    }[st.status] || '';
+	  // Если этап просрочен и не сдан — подсветим рамку
+	  const left = daysLeft(meta.deadline);
+	  if (left !== null && left < 0 && st.status !== 'approved' && st.status !== 'submitted') {
+		item.classList.add('stage-item--overdue');
+	  }
 
-    let actionsHtml = '';
+	  const statusBadge = {
+		pending:   '<span class="badge bg-secondary">Не начат</span>',
+		submitted: '<span class="badge bg-info text-dark">На проверке</span>',
+		approved:  '<span class="badge bg-success">Одобрено</span>',
+		rework:    '<span class="badge bg-warning text-dark">Доработать</span>'
+	  }[st.status] || '';
 
-    // Студент: загрузка файла (только для активного этапа и если он не на проверке)
-    if (isOwnerStudent && idx === firstActiveIdx && st.status !== 'submitted') {
-      actionsHtml = `
-        <div class="mt-2">
-          <input type="file" class="form-control form-control-sm mb-2" data-file-input="${st.key}">
-          <button class="btn btn-primary btn-sm" data-upload="${st.key}">
-            <i class="bi bi-upload"></i> ${meta.task}
-          </button>
-        </div>`;
-    }
+	  // Бейдж дедлайна
+	  const dl = deadlineBadge(meta.deadline, st.status);
+	  const deadlineHtml = meta.deadline
+		? `<div class="small mt-1">
+			 <i class="bi bi-calendar-event"></i>
+			 Дедлайн: <strong>${formatDeadline(meta.deadline)}</strong>
+			 ${dl.text ? `<span class="${dl.cssClass} ms-2">${dl.text}</span>` : ''}
+		   </div>`
+		: '';
 
-    // Руководитель: действия по проверке
-    if (isSupervisor && st.status === 'submitted') {
-      actionsHtml = `
-        <div class="mt-2 d-flex gap-2">
-          <button class="btn btn-success btn-sm" data-approve="${st.key}">
-            <i class="bi bi-check2"></i> Одобрить
-          </button>
-          <button class="btn btn-outline-warning btn-sm" data-rework="${st.key}">
-            <i class="bi bi-arrow-counterclockwise"></i> Доработать
-          </button>
-        </div>`;
-    }
+	  let actionsHtml = '';
 
-    item.innerHTML = `
-      <div class="d-flex justify-content-between align-items-start">
-        <div>
-          <strong>${idx + 1}. ${escapeHtml(meta.title)}</strong>
-          <div class="small text-muted">
-            <i class="bi bi-clipboard-check"></i> Задание: ${escapeHtml(meta.task)}
-          </div>
-          ${st.file_name ? `<div class="small mt-1"><i class="bi bi-paperclip"></i> ${escapeHtml(st.file_name)}</div>` : ''}
-          ${st.comment ? `<div class="small text-muted mt-1"><i class="bi bi-chat-left-text"></i> ${escapeHtml(st.comment)}</div>` : ''}
-        </div>
-        ${statusBadge}
-      </div>
-      ${actionsHtml}
-    `;
+	  // Студент: загрузка файла (только для активного этапа и если он не на проверке)
+	  if (isOwnerStudent && idx === firstActiveIdx && st.status !== 'submitted') {
+		actionsHtml = `
+		  <div class="mt-2">
+			<input type="file" class="form-control form-control-sm mb-2" data-file-input="${st.key}">
+			<button class="btn btn-primary btn-sm" data-upload="${st.key}">
+			  <i class="bi bi-upload"></i> ${meta.task}
+			</button>
+		  </div>`;
+	  }
 
-    stagesEl.appendChild(item);
-  });
+	  // Руководитель: действия по проверке
+	  if (isSupervisor && st.status === 'submitted') {
+		actionsHtml = `
+		  <div class="mt-2 d-flex gap-2">
+			<button class="btn btn-success btn-sm" data-approve="${st.key}">
+			  <i class="bi bi-check2"></i> Одобрить
+			</button>
+			<button class="btn btn-outline-warning btn-sm" data-rework="${st.key}">
+			  <i class="bi bi-arrow-counterclockwise"></i> Доработать
+			</button>
+		  </div>`;
+	  }
+
+	  // Ссылка на скачивание файла (видна и студенту, и руководителю)
+	  let fileHtml = '';
+	  if (st.file_name) {
+		if (st.file_data) {
+		  fileHtml = `
+			<div class="small mt-1">
+			  <i class="bi bi-paperclip"></i>
+			  <a href="${st.file_data}"
+				 download="${escapeHtml(st.file_name)}"
+				 class="file-download-link">
+				${escapeHtml(st.file_name)}
+			  </a>
+			  <span class="text-muted">(скачать)</span>
+			</div>`;
+		} else {
+		  // Старые записи без data (файл не сохранён) — только имя
+		  fileHtml = `<div class="small mt-1"><i class="bi bi-paperclip"></i> ${escapeHtml(st.file_name)}</div>`;
+		}
+	  }
+
+	  item.innerHTML = `
+		<div class="d-flex justify-content-between align-items-start">
+		  <div class="flex-grow-1">
+			<strong>${idx + 1}. ${escapeHtml(meta.title)}</strong>
+			<div class="small text-muted">
+			  <i class="bi bi-clipboard-check"></i> Задание: ${escapeHtml(meta.task)}
+			</div>
+			${deadlineHtml}
+			${fileHtml}
+			${st.comment ? `<div class="small text-muted mt-1"><i class="bi bi-chat-left-text"></i> ${escapeHtml(st.comment)}</div>` : ''}
+		  </div>
+		  ${statusBadge}
+		</div>
+		${actionsHtml}
+	  `;
+
+	  stagesEl.appendChild(item);
+	});
 
   // Блок руководителя (общий отзыв к текущему этапу)
   if (isSupervisor) {
@@ -495,59 +579,76 @@ function openThesisModal(topicId) {
   container.appendChild(node);
 
   // Привязка кнопок загрузки (студент)
-  container.querySelectorAll('[data-upload]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const stageKey = btn.dataset.upload;
-      const input = container.querySelector(`[data-file-input="${stageKey}"]`);
-      if (!input || !input.files.length) {
-        showNotification('Выберите файл для загрузки', 'danger');
-        return;
-      }
-      uploadStageFile(topic.id, stageKey, input.files[0].name);
-    });
-  });
+	container.querySelectorAll('[data-upload]').forEach(btn => {
+		btn.addEventListener('click', () => {
+			const stageKey = btn.dataset.upload;
+			const input = container.querySelector(`[data-file-input="${stageKey}"]`);
+			if (!input || !input.files.length) {
+				showNotification('Выберите файл для загрузки', 'danger');
+				return;
+			}
+		uploadStageFile(topic.id, stageKey, input.files[0]);
+		});
+	});
+	// Привязка кнопок проверки (руководитель)
+	container.querySelectorAll('[data-approve]').forEach(btn => {
+		btn.addEventListener('click', () => {
+		const comment = container.querySelector('[data-field="reviewComment"]')?.value.trim();
+		updateStage(topic.id, btn.dataset.approve, 'approved', comment);
+		});
+	});
+	container.querySelectorAll('[data-rework]').forEach(btn => {
+		btn.addEventListener('click', () => {
+		const comment = container.querySelector('[data-field="reviewComment"]')?.value.trim();
+		updateStage(topic.id, btn.dataset.rework, 'rework', comment);
+		});
+	});
 
-  // Привязка кнопок проверки (руководитель)
-  container.querySelectorAll('[data-approve]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const comment = container.querySelector('[data-field="reviewComment"]')?.value.trim();
-      updateStage(topic.id, btn.dataset.approve, 'approved', comment);
-    });
-  });
-  container.querySelectorAll('[data-rework]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const comment = container.querySelector('[data-field="reviewComment"]')?.value.trim();
-      updateStage(topic.id, btn.dataset.rework, 'rework', comment);
-    });
-  });
-
-  bootstrap.Modal.getInstance(document.getElementById('profileModal'))?.hide();
-  bootstrap.Modal.getOrCreateInstance(document.getElementById('thesisModal')).show();
+	bootstrap.Modal.getInstance(document.getElementById('profileModal'))?.hide();
+	bootstrap.Modal.getOrCreateInstance(document.getElementById('thesisModal')).show();
 }
 
-function uploadStageFile(topicId, stageKey, fileName) {
+function uploadStageFile(topicId, stageKey, file) {
   if (!currentUser || currentUser.role !== 'student') return;
-  const state = getStagesState(topicId);
-  const idx = state.findIndex(s => s.key === stageKey);
-  if (idx < 0) return;
+  if (!file) return;
 
-  state[idx].status = 'submitted';
-  state[idx].file_name = fileName;
-  state[idx].updated_at = new Date().toISOString();
-  saveStagesState(topicId, state);
-
-  const topic = topics.find(t => t.id === topicId);
-  if (topic) {
-    addNotification(
-      topic.supervisor_id,
-      `${currentUser.full_name} загрузил файл по этапу «${STAGES[idx].title}» (тема «${topic.title}»)`,
-      'stage',
-      null
-    );
+  // Ограничение, чтобы не забивать localStorage (5 МБ суммарно)
+  const MAX_SIZE = 2 * 1024 * 1024; // 2 МБ
+  if (file.size > MAX_SIZE) {
+    showNotification('Файл слишком большой (максимум 2 МБ)', 'danger');
+    return;
   }
 
-  showNotification('Файл отправлен руководителю');
-  openThesisModal(topicId);
+  const reader = new FileReader();
+  reader.onload = () => {
+    const state = getStagesState(topicId);
+    const idx = state.findIndex(s => s.key === stageKey);
+    if (idx < 0) return;
+
+    state[idx].status = 'submitted';
+    state[idx].file_name = file.name;
+    state[idx].file_data = reader.result;          // dataURL для скачивания
+    state[idx].file_type = file.type || 'application/octet-stream';
+    state[idx].updated_at = new Date().toISOString();
+    saveStagesState(topicId, state);
+
+    const topic = topics.find(t => t.id === topicId);
+    if (topic) {
+      addNotification(
+        topic.supervisor_id,
+        `${currentUser.full_name} загрузил файл по этапу «${STAGES[idx].title}» (тема «${topic.title}»)`,
+        'stage',
+        null
+      );
+    }
+
+    showNotification('Файл отправлен руководителю');
+    openThesisModal(topicId);
+  };
+  reader.onerror = () => {
+    showNotification('Не удалось прочитать файл', 'danger');
+  };
+  reader.readAsDataURL(file);
 }
 
 function updateStage(topicId, stageKey, newStatus, comment) {
