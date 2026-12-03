@@ -5,8 +5,6 @@ let currentUser = JSON.parse(sessionStorage.getItem('currentUser') || 'null');
 let applications = JSON.parse(localStorage.getItem('applications') || '[]');
 let notifications = JSON.parse(localStorage.getItem('notifications') || '[]');
 
-
-
 // Этапы ВКР (пока везде одно задание — «отправить файл»)
 const STAGES = [
   { key: 'plan',        title: 'План работы',              task: 'Отправить файл' },
@@ -37,8 +35,6 @@ function getStagesState(topicId) {
 function saveStagesState(topicId, state) {
   localStorage.setItem('thesis_stages_' + topicId, JSON.stringify(state));
 }
-
-
 
 // ---------- Тестовые данные ----------
 function initData() {
@@ -196,28 +192,28 @@ function openLoginModal() {
 
 // ---------- Авторизация и выход ----------
 function handleLogin(event) {
-  event.preventDefault();
+	event.preventDefault();
 
-  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-  const password = document.getElementById('loginPassword').value;
+	const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+	const password = document.getElementById('loginPassword').value;
 
-  if (!email || !password) {
-    showNotification('Заполните все поля', 'danger');
-    return;
-  }
+	if (!email || !password) {
+		showNotification('Заполните все поля', 'danger');
+		return;
+	}
 
-  const user = users.find(u => u.email.toLowerCase() === email && u.password === password);
-  if (!user) {
-    showNotification('Неверные данные', 'danger');
-    return;
-  }
+	const user = users.find(u => u.email.toLowerCase() === email && u.password === password);
+	if (!user) {
+		showNotification('Неверные данные', 'danger');
+		return;
+	}
 
-  currentUser = { ...user, password: undefined };
-  sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
+	currentUser = { ...user, password: undefined };
+	sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
 
-  showNotification(`Добро пожаловать, ${user.full_name}!`);
-  updateUI();
-  
+	showNotification(`Добро пожаловать, ${user.full_name}!`);
+	updateUI();
+	showTopics();
 	updateNotificationsBadge();
 	bootstrap.Modal.getInstance(document.getElementById('loginModal'))?.hide();
 	document.getElementById('loginForm').reset();
@@ -226,6 +222,7 @@ function logout() {
   currentUser = null;
   sessionStorage.removeItem('currentUser');
   updateUI();
+  showTopics();
   showNotification('Вы вышли из системы');
 }
 
@@ -620,16 +617,32 @@ function showTopics() {
 
     // Рендер каждой карточки из шаблона
     filtered.forEach(topic => {
-        const isOpen  = topic.status === 'open';
-        const canTake = currentUser && currentUser.role === 'student' && isOpen;
+        const isOpen = topic.status === 'open';
+
+        const isStudent = currentUser && currentUser.role === 'student';
+
+        // У студента уже есть закреплённая тема
+        const hasApprovedTopic = isStudent
+            && topics.some(t => t.student_id === currentUser.id);
+
+        // У студента есть заявка на рассмотрении (pending)
+        const hasPendingApp = isStudent
+            && applications.some(a => a.student_id === currentUser.id && a.status === 'pending');
+
+        // Совпадение факультетов (если у кого-то факультет не указан — не блокируем)
+        const sameFaculty = !isStudent
+            || !currentUser.faculty || !topic.faculty
+            || currentUser.faculty === topic.faculty;
+
+        // Можно ли подать заявку на эту тему
+        const canTake = isStudent && isOpen && sameFaculty
+            && !hasApprovedTopic && !hasPendingApp;
 
         // Клонируем содержимое шаблона
         const node = template.content.cloneNode(true);
-
-        // Хелпер для поиска элемента по data-field внутри клона
         const $ = (field) => node.querySelector(`[data-field="${field}"]`);
 
-        // Заполняем текстовые поля (textContent экранирует HTML автоматически)
+        // Заполняем текстовые поля
         $('title').textContent       = topic.title;
         $('description').textContent = topic.description;
         $('supervisor').textContent  = topic.supervisor;
@@ -649,23 +662,42 @@ function showTopics() {
             }
         }
 
-		// Кнопка «Подать заявку»
-		const btn = $('takeButton');
-		if (canTake) {
-			const alreadyApplied = applications.some(a =>
-				a.topic_id === topic.id &&
-				a.student_id === currentUser.id &&
-				a.status === 'pending'
-			);
-			if (alreadyApplied) {
-				btn.disabled = true;
-				btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Заявка отправлена';
-				btn.style.display = '';
-			} else {
-				btn.style.display = '';
-				btn.addEventListener('click', () => applyForTopic(topic.id));
-			}
-		}
+        const btn = $('takeButton');
+
+        if (isStudent) {
+            if (hasApprovedTopic) {
+                // У студента уже есть тема — блокируем любые заявки
+                btn.disabled = true;
+                btn.className = 'btn btn-outline-secondary btn-sm w-100 mt-auto';
+                btn.innerHTML = '<i class="bi bi-lock-fill"></i> У вас уже есть тема';
+                btn.style.display = '';
+            } else if (hasPendingApp) {
+                // Заявка уже на рассмотрении — вторую подавать нельзя
+                btn.disabled = true;
+                btn.className = 'btn btn-outline-info btn-sm w-100 mt-auto';
+                btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Заявка на рассмотрении';
+                btn.style.display = '';
+            } else if (!isOpen) {
+                btn.style.display = ''; btn.disabled = true; btn.textContent = 'Тема занята';
+            } else if (canTake) {
+                // Свободная тема своего факультета — можно подать заявку
+                const alreadyApplied = applications.some(a =>
+                    a.topic_id === topic.id &&
+                    a.student_id === currentUser.id &&
+                    a.status === 'pending'
+                );
+
+                if (alreadyApplied) {
+                    // На эту конкретную тему уже подана заявка
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Заявка отправлена';
+                    btn.style.display = '';
+                } else {
+                    btn.style.display = '';
+                    btn.addEventListener('click', () => applyForTopic(topic.id));
+                }
+            }
+        }
 
         container.appendChild(node);
     });
@@ -678,6 +710,32 @@ function applyForTopic(topicId) {
     const topic = topics.find(t => t.id === topicId);
     if (!topic || topic.status !== 'open') {
         showNotification('Тема уже занята', 'danger');
+        return;
+    }
+
+    const hasTopic = topics.some(t => t.student_id === currentUser.id);
+    if (hasTopic) {
+        showNotification('У вас уже есть закреплённая тема. Подача новых заявок недоступна.', 'danger');
+        return;
+    }
+
+    // У студента уже есть заявка на рассмотрении
+    const hasPendingApplication = applications.some(a =>
+        a.student_id === currentUser.id && a.status === 'pending'
+    );
+    if (hasPendingApplication) {
+        showNotification(
+            'У вас уже есть заявка на рассмотрении. Дождитесь ответа руководителя.',
+            'danger'
+        );
+        return;
+    }
+
+    if (currentUser.faculty && topic.faculty && currentUser.faculty !== topic.faculty) {
+        showNotification(
+            `Вы можете подавать заявки только на темы факультета «${currentUser.faculty}»`,
+            'danger'
+        );
         return;
     }
 
@@ -704,14 +762,16 @@ function applyForTopic(topicId) {
 	applications.push(application);
 	localStorage.setItem('applications', JSON.stringify(applications));
 
-	addNotification(
-		topic.supervisor_id,
-		`Новая заявка на тему «${topic.title}» от ${currentUser.full_name}`,
-		'application',
-		application.id          
-	);
+    addNotification(
+        topic.supervisor_id,
+        `Новая заявка на тему «${topic.title}» от ${currentUser.full_name}` +
+            (currentUser.faculty ? ` (факультет: ${currentUser.faculty})` : ''),
+        'application',
+        application.id
+    );
 
     showNotification('Заявка отправлена руководителю!');
+	updateUI();
     showTopics();
     updateNotificationsBadge();
 }
@@ -850,6 +910,7 @@ function approveApplication(appId) {
     localStorage.setItem('applications', JSON.stringify(applications));
 
     showNotification('Заявка одобрена');
+	updateUI();
     showNotifications();
     showTopics();
 }
@@ -866,7 +927,9 @@ function rejectApplication(appId) {
     addNotification(app.student_id, `Ваша заявка на тему «${topic ? topic.title : app.topic_title}» отклонена`, 'rejected');
 
     showNotification('Заявка отклонена');
+	updateUI();
     showNotifications();
+	showTopics();
 }
 
 // ---------- Привязка фильтров ----------
@@ -875,11 +938,9 @@ document.getElementById('search')?.addEventListener('input', showTopics);
 document.getElementById('program')?.addEventListener('change', showTopics);
 document.getElementById('status')?.addEventListener('change', showTopics);
 
-
-
-
-
 // ---------- Старт ----------
 initData();
 updateUI();
 showTopics();
+
+
