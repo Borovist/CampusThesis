@@ -144,6 +144,8 @@ body {
     background-color: #f8f9fa;
 }
 
+
+
 /* Рабочая область ВКР */
 .thesis-workspace .stage-item {
     background: #fff;
@@ -156,4 +158,26 @@ body {
 
 .thesis-workspace .stage-item input[type="file"] {
     max-width: 320px;
+}
+
+
+/* Просроченный этап */
+.stage-item--overdue {
+    border-color: #dc3545 !important;
+    background: #fff5f5;
+}
+
+.stage-item--overdue:hover {
+    background: #ffecec !important;
+}
+
+/* Ссылка скачивания файла */
+.file-download-link {
+    color: #667eea;
+    text-decoration: underline;
+    font-weight: 500;
+}
+
+.file-download-link:hover {
+    color: #764ba2;
 }
