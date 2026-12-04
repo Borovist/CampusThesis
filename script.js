@@ -10,11 +10,11 @@ let notifications = JSON.parse(localStorage.getItem('notifications') || '[]');
 const STAGES = [
   { key: 'plan',        title: 'План работы',   task: 'Отправить файл', deadline: '2026-11-20' }, // просрочен
   { key: 'chapter1',    title: 'Первая глава',  task: 'Отправить файл', deadline: '2026-12-01' }, // просрочен
-  { key: 'chapter2',    title: 'Вторая глава',  task: 'Отправить файл', deadline: '2026-12-10' }, 
-  { key: 'fulltext',    title: 'Полный текст',  task: 'Отправить файл', deadline: '2026-12-15' }, 
-  { key: 'normcontrol', title: 'Нормоконтроль', task: 'Отправить файл', deadline: '2026-12-18' }, 
-  { key: 'predefense',  title: 'Предзащита',    task: 'Отправить файл', deadline: '2026-12-22' }, 
-  { key: 'defense',     title: 'Защита',        task: 'Отправить файл', deadline: '2026-12-25' }  
+  { key: 'chapter2',    title: 'Вторая глава',  task: 'Отправить файл', deadline: '2026-12-10' }, // 7 дн.
+  { key: 'fulltext',    title: 'Полный текст',  task: 'Отправить файл', deadline: '2026-12-15' }, // 12 дн.
+  { key: 'normcontrol', title: 'Нормоконтроль', task: 'Отправить файл', deadline: '2026-12-18' }, // 15 дн.
+  { key: 'predefense',  title: 'Предзащита',    task: 'Отправить файл', deadline: '2026-12-22' }, // 19 дн.
+  { key: 'defense',     title: 'Защита',        task: 'Отправить файл', deadline: '2026-12-25' }  // 22 дн.
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -850,6 +850,35 @@ function applyForTopic(topicId) {
         return;
     }
 
+	// Связь с бэкендом
+	// Отправляем заявку на сервер
+    fetch('http://127.0.0.1:8000/api/applications', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            topic_id: topicId,
+            student_id: currentUser.id,
+            student_name: currentUser.full_name,
+            supervisor_id: topic.supervisor_id
+        })
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Ошибка сервера при создании заявки');
+        }
+        return response.json();
+    })
+    .then(data => {
+        console.log('Заявка успешно сохранена на сервере:', data);
+    })
+    .catch(error => {
+        console.error('Сеть недоступна или ошибка сервера:', error);
+        showNotification('Заявка сохранена локально (сервер недоступен)', 'danger');
+    });
+
+
     const application = {
 		id: Date.now(),
 		topic_id: topicId,
@@ -987,6 +1016,14 @@ function approveApplication(appId) {
         return;
     }
 
+	// Связь с бэкендом
+    fetch(`http://127.0.0.1:8000/api/applications/${appId}/approve`, {
+        method: 'POST'
+    }).then(res => {
+        if (res.ok) console.log('Заявка успешно одобрена на сервере');
+    }).catch(err => console.error(err));
+
+
     app.status = 'approved';
     topic.status = 'taken';
     topic.student_id = app.student_id;
@@ -1068,4 +1105,3 @@ async function loadTopicsFromServer() {
 
 // Запускаем загрузку
 loadTopicsFromServer();
-
