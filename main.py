@@ -61,3 +61,17 @@ def create_application(application: ApplicationCreate):
     
     applications.append(new_app)
     return new_app
+
+@app.post("/api/applications/{app_id}/approve", summary="Одобрить заявку")
+def approve_application(app_id: int):
+    for app in applications:
+        if app["id"] == app_id:
+            app["status"] = "approved"
+            # Меняем статус темы
+            for topic in topics:
+                if topic["id"] == app["topic_id"]:
+                    topic["status"] = "taken"
+                    topic["student_id"] = app["student_id"]
+                    break
+            return {"message": "Заявка одобрена", "application": app}
+    return {"error": "Заявка не найдена"}
