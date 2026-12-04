@@ -1042,6 +1042,30 @@ document.getElementById('status')?.addEventListener('change', showTopics);
 // ---------- Старт ----------
 initData();
 updateUI();
-showTopics();
 
+
+// Загрузка тем сервера
+async function loadTopicsFromServer() {
+  try {
+    // Делаем запрос к API
+    const response = await fetch('http://127.0.0.1:8000/api/topics');
+    if (response.ok) {
+      const serverTopics = await response.json();
+      
+      // Если сервер вернул данные, обновляем массив тем
+      if (serverTopics.length > 0) {
+        topics = serverTopics;
+        console.log('Данные успешно загружены с сервера:', topics);
+      }
+    }
+  } catch (error) {
+    console.error('Ошибка подключения к серверу. Используем локальные данные.', error);
+  }
+  
+  // Рисуем карточки (с данными с сервера или локальными, если сервер упал)
+  showTopics(); 
+}
+
+// Запускаем загрузку
+loadTopicsFromServer();
 
