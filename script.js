@@ -8,13 +8,13 @@ let notifications = JSON.parse(localStorage.getItem('notifications') || '[]');
 // ---------- Этапы ВКР с дедлайнами ----------
 // Демо: первые 2 этапа просрочены, остальные — впереди.
 const STAGES = [
-  { key: 'plan',        title: 'План работы',   task: 'Отправить файл', deadline: '2026-11-20' }, // просрочен
-  { key: 'chapter1',    title: 'Первая глава',  task: 'Отправить файл', deadline: '2026-12-01' }, // просрочен
-  { key: 'chapter2',    title: 'Вторая глава',  task: 'Отправить файл', deadline: '2026-12-10' }, // 7 дн.
-  { key: 'fulltext',    title: 'Полный текст',  task: 'Отправить файл', deadline: '2026-12-15' }, // 12 дн.
-  { key: 'normcontrol', title: 'Нормоконтроль', task: 'Отправить файл', deadline: '2026-12-18' }, // 15 дн.
-  { key: 'predefense',  title: 'Предзащита',    task: 'Отправить файл', deadline: '2026-12-22' }, // 19 дн.
-  { key: 'defense',     title: 'Защита',        task: 'Отправить файл', deadline: '2026-12-25' }  // 22 дн.
+  { key: 'plan',        title: 'План работы',   task: 'Отправить файл', deadline: '2026-11-20' }, 
+  { key: 'chapter1',    title: 'Первая глава',  task: 'Отправить файл', deadline: '2026-12-01' }, 
+  { key: 'chapter2',    title: 'Вторая глава',  task: 'Отправить файл', deadline: '2026-12-10' }, 
+  { key: 'fulltext',    title: 'Полный текст',  task: 'Отправить файл', deadline: '2026-12-15' }, 
+  { key: 'normcontrol', title: 'Нормоконтроль', task: 'Отправить файл', deadline: '2026-12-18' }, 
+  { key: 'predefense',  title: 'Предзащита',    task: 'Отправить файл', deadline: '2026-12-22' }, 
+  { key: 'defense',     title: 'Защита',        task: 'Отправить файл', deadline: '2026-12-25' }  
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -766,37 +766,39 @@ function showTopics() {
         const btn = $('takeButton');
 
         if (isStudent) {
+            // Проверяем, есть ли заявка КОНКРЕТНО на эту тему
+            const appliedForThisTopic = applications.some(a =>
+                a.topic_id === topic.id &&
+                a.student_id === currentUser.id &&
+                a.status === 'pending'
+            );
+
             if (hasApprovedTopic) {
-                // У студента уже есть тема — блокируем любые заявки
                 btn.disabled = true;
                 btn.className = 'btn btn-outline-secondary btn-sm w-100 mt-auto';
                 btn.innerHTML = '<i class="bi bi-lock-fill"></i> У вас уже есть тема';
                 btn.style.display = '';
-            } else if (hasPendingApp) {
-                // Заявка уже на рассмотрении — вторую подавать нельзя
+            } else if (appliedForThisTopic) {
+                // Если заявка есть именно на ЭТУ тему
                 btn.disabled = true;
                 btn.className = 'btn btn-outline-info btn-sm w-100 mt-auto';
                 btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Заявка на рассмотрении';
                 btn.style.display = '';
             } else if (!isOpen) {
-                btn.style.display = ''; btn.disabled = true; btn.textContent = 'Тема занята';
+                btn.style.display = ''; 
+                btn.disabled = true; 
+                btn.className = 'btn btn-secondary btn-sm w-100 mt-auto';
+                btn.textContent = 'Тема занята';
             } else if (canTake) {
-                // Свободная тема своего факультета — можно подать заявку
-                const alreadyApplied = applications.some(a =>
-                    a.topic_id === topic.id &&
-                    a.student_id === currentUser.id &&
-                    a.status === 'pending'
-                );
-
-                if (alreadyApplied) {
-                    // На эту конкретную тему уже подана заявка
-                    btn.disabled = true;
-                    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Заявка отправлена';
-                    btn.style.display = '';
-                } else {
-                    btn.style.display = '';
-                    btn.addEventListener('click', () => applyForTopic(topic.id));
-                }
+                // Если можно подать заявку
+                btn.style.display = '';
+                btn.className = 'btn btn-primary btn-sm w-100 mt-auto';
+                btn.innerHTML = '<i class="bi bi-send-fill"></i> Подать заявку';
+                
+                // Убираем старые обработчики, чтобы не было дублей
+                btn.replaceWith(btn.cloneNode(true)); 
+                const newBtn = $('takeButton');
+                newBtn.addEventListener('click', () => applyForTopic(topic.id));
             }
         }
 
@@ -809,54 +811,12 @@ function applyForTopic(topicId) {
     if (!currentUser || currentUser.role !== 'student') return;
 
     const topic = topics.find(t => t.id === topicId);
-    if (!topic || topic.status !== 'open') {
-        showNotification('Тема уже занята', 'danger');
-        return;
-    }
+    if (!topic || topic.status !== 'open') return;
 
-    const hasTopic = topics.some(t => t.student_id === currentUser.id);
-    if (hasTopic) {
-        showNotification('У вас уже есть закреплённая тема. Подача новых заявок недоступна.', 'danger');
-        return;
-    }
-
-    // У студента уже есть заявка на рассмотрении
-    const hasPendingApplication = applications.some(a =>
-        a.student_id === currentUser.id && a.status === 'pending'
-    );
-    if (hasPendingApplication) {
-        showNotification(
-            'У вас уже есть заявка на рассмотрении. Дождитесь ответа руководителя.',
-            'danger'
-        );
-        return;
-    }
-
-    if (currentUser.faculty && topic.faculty && currentUser.faculty !== topic.faculty) {
-        showNotification(
-            `Вы можете подавать заявки только на темы факультета «${currentUser.faculty}»`,
-            'danger'
-        );
-        return;
-    }
-
-    const existing = applications.find(a =>
-        a.topic_id === topicId &&
-        a.student_id === currentUser.id &&
-        a.status === 'pending'
-    );
-    if (existing) {
-        showNotification('Вы уже подали заявку на эту тему', 'danger');
-        return;
-    }
-
-	// Связь с бэкендом
-	// Отправляем заявку на сервер
+    // Отправляем заявку на сервер
     fetch('http://127.0.0.1:8000/api/applications', {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             topic_id: topicId,
             student_id: currentUser.id,
@@ -864,46 +824,34 @@ function applyForTopic(topicId) {
             supervisor_id: topic.supervisor_id
         })
     })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error('Ошибка сервера при создании заявки');
-        }
-        return response.json();
-    })
+    .then(response => response.json())
     .then(data => {
-        console.log('Заявка успешно сохранена на сервере:', data);
+        // data — это ответ от сервера (с правильным ID)
+        console.log('Заявка сохранена на сервере:', data);
+
+        // Создаем уведомление с ID, который вернул СЕРВЕР
+        addNotification(
+            topic.supervisor_id,
+            `Новая заявка на тему «${topic.title}» от ${currentUser.full_name}`,
+            'application',
+            data.id // <--- ВОТ ЗДЕСЬ берем ID с сервера!
+        );
+
+        showNotification('Заявка отправлена руководителю!');
+        
+        // Обновляем список заявок с сервера и перерисовываем карточки
+        return fetch('http://127.0.0.1:8000/api/applications');
+    })
+    .then(res => res.json())
+    .then(serverApps => {
+        applications = serverApps;
+        showTopics();
+        updateNotificationsBadge();
     })
     .catch(error => {
-        console.error('Сеть недоступна или ошибка сервера:', error);
-        showNotification('Заявка сохранена локально (сервер недоступен)', 'danger');
+        console.error('Ошибка:', error);
+        showNotification('Ошибка при отправке заявки', 'danger');
     });
-
-
-    const application = {
-		id: Date.now(),
-		topic_id: topicId,
-		topic_title: topic.title,
-		student_id: currentUser.id,
-		student_name: currentUser.full_name,
-		supervisor_id: topic.supervisor_id,
-		status: 'pending',
-		created_at: new Date().toISOString()
-	};
-	applications.push(application);
-	localStorage.setItem('applications', JSON.stringify(applications));
-
-    addNotification(
-        topic.supervisor_id,
-        `Новая заявка на тему «${topic.title}» от ${currentUser.full_name}` +
-            (currentUser.faculty ? ` (факультет: ${currentUser.faculty})` : ''),
-        'application',
-        application.id
-    );
-
-    showNotification('Заявка отправлена руководителю!');
-	updateUI();
-    showTopics();
-    updateNotificationsBadge();
 }
 
 // ---------- Уведомления ----------
@@ -1082,26 +1030,21 @@ updateUI();
 
 
 // Загрузка тем сервера
-async function loadTopicsFromServer() {
+async function loadDataFromServer() {
   try {
-    // Делаем запрос к API
-    const response = await fetch('http://127.0.0.1:8000/api/topics');
-    if (response.ok) {
-      const serverTopics = await response.json();
-      
-      // Если сервер вернул данные, обновляем массив тем
-      if (serverTopics.length > 0) {
-        topics = serverTopics;
-        console.log('Данные успешно загружены с сервера:', topics);
-      }
-    }
+    const [topicsRes, appsRes] = await Promise.all([
+      fetch('http://127.0.0.1:8000/api/topics'),
+      fetch('http://127.0.0.1:8000/api/applications')
+    ]);
+    
+    if (topicsRes.ok) topics = await topicsRes.json();
+    if (appsRes.ok) applications = await appsRes.json(); // Берем заявки с сервера
+    
+    console.log('Данные загружены с сервера');
   } catch (error) {
-    console.error('Ошибка подключения к серверу. Используем локальные данные.', error);
+    console.error('Ошибка подключения к серверу:', error);
   }
-  
-  // Рисуем карточки (с данными с сервера или локальными, если сервер упал)
   showTopics(); 
 }
 
-// Запускаем загрузку
-loadTopicsFromServer();
+loadDataFromServer(); // Замените старый вызов loadTopicsFromServer() на этот
