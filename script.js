@@ -8,13 +8,13 @@ let notifications = JSON.parse(localStorage.getItem('notifications') || '[]');
 // ---------- Этапы ВКР с дедлайнами ----------
 // Демо: первые 2 этапа просрочены, остальные — впереди.
 const STAGES = [
-  { key: 'plan',        title: 'План работы',   task: 'Отправить файл', deadline: '2026-11-20' }, 
-  { key: 'chapter1',    title: 'Первая глава',  task: 'Отправить файл', deadline: '2026-12-01' }, 
-  { key: 'chapter2',    title: 'Вторая глава',  task: 'Отправить файл', deadline: '2026-12-10' }, 
-  { key: 'fulltext',    title: 'Полный текст',  task: 'Отправить файл', deadline: '2026-12-15' }, 
-  { key: 'normcontrol', title: 'Нормоконтроль', task: 'Отправить файл', deadline: '2026-12-18' }, 
-  { key: 'predefense',  title: 'Предзащита',    task: 'Отправить файл', deadline: '2026-12-22' }, 
-  { key: 'defense',     title: 'Защита',        task: 'Отправить файл', deadline: '2026-12-25' }  
+  { key: 'plan',        title: 'План работы',   task: 'Отправить файл', deadline: '2026-11-20' }, // просрочено
+  { key: 'chapter1',    title: 'Первая глава',  task: 'Отправить файл', deadline: '2026-12-01' }, // просрочено
+  { key: 'chapter2',    title: 'Вторая глава',  task: 'Отправить файл', deadline: '2026-12-10' }, // будет просрочено после 10-го числа
+  { key: 'fulltext',    title: 'Полный текст',  task: 'Отправить файл', deadline: '2026-12-15' }, // будет просрочено после 15-го числа
+  { key: 'normcontrol', title: 'Нормоконтроль', task: 'Отправить файл', deadline: '2026-12-18' }, // будет просрочено после 18-го числа
+  { key: 'predefense',  title: 'Предзащита',    task: 'Отправить файл', deadline: '2026-12-22' }, // будет просрочено после 22-го числа
+  { key: 'defense',     title: 'Защита',        task: 'Отправить файл', deadline: '2026-12-25' }  // будет просрочено после 25-го числа
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -508,19 +508,6 @@ function openThesisModal(topicId) {
 		  </div>`;
 	  }
 
-	  // Руководитель: действия по проверке
-	  /*if (isSupervisor && st.status === 'submitted') {
-		actionsHtml = `
-		  <div class="mt-2 d-flex gap-2">
-			<button class="btn btn-success btn-sm" data-approve="${st.key}">
-			  <i class="bi bi-check2"></i> Одобрить
-			</button>
-			<button class="btn btn-outline-warning btn-sm" data-rework="${st.key}">
-			  <i class="bi bi-arrow-counterclockwise"></i> Доработать
-			</button>
-		  </div>`;
-	  }*/
-
 	  // Ссылка на скачивание файла (видна и студенту, и руководителю)
 	  let fileHtml = '';
 	  if (st.file_name) {
@@ -1001,17 +988,13 @@ function approveApplication(appId) {
         if (res.ok) console.log('Заявка успешно одобрена на сервере');
     }).catch(err => console.error(err));
 
-
     app.status = 'approved';
     topic.status = 'taken';
     topic.student_id = app.student_id;
     localStorage.setItem('applications', JSON.stringify(applications));
     localStorage.setItem('topics', JSON.stringify(topics));
 
-
-
 	getStagesState(topic.id); // инициализируем этапы для новой темы
-
 
     // Уведомляем студента
     addNotification(app.student_id, `Ваша заявка на тему «${topic.title}» одобрена`, 'approved');
@@ -1058,7 +1041,6 @@ document.getElementById('status')?.addEventListener('change', showTopics);
 initData();
 updateUI();
 
-
 // Загрузка тем сервера
 async function loadDataFromServer() {
   try {
@@ -1077,4 +1059,4 @@ async function loadDataFromServer() {
   showTopics(); 
 }
 
-loadDataFromServer(); // Замените старый вызов loadTopicsFromServer() на этот
+loadDataFromServer(); 
