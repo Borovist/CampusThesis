@@ -54,13 +54,20 @@ def get_applications():
 @app.post("/api/applications", summary="Подать заявку на тему")
 def create_application(application: ApplicationCreate):
     import datetime
+    
+    # Проверяем, нет ли уже такой заявки от этого студента
+    for app in applications:
+        if app["topic_id"] == application.topic_id and app["student_id"] == application.student_id:
+            return app 
+
     new_app = application.dict()
-    new_app["id"] = int(datetime.datetime.now().timestamp())
+    new_app["id"] = len(applications) + 1  
     new_app["status"] = "pending"
     new_app["created_at"] = datetime.datetime.now().isoformat()
     
     applications.append(new_app)
     return new_app
+
 
 @app.post("/api/applications/{app_id}/approve", summary="Одобрить заявку")
 def approve_application(app_id: int):
