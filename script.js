@@ -509,7 +509,7 @@ function openThesisModal(topicId) {
 	  }
 
 	  // Руководитель: действия по проверке
-	  if (isSupervisor && st.status === 'submitted') {
+	  /*if (isSupervisor && st.status === 'submitted') {
 		actionsHtml = `
 		  <div class="mt-2 d-flex gap-2">
 			<button class="btn btn-success btn-sm" data-approve="${st.key}">
@@ -519,7 +519,7 @@ function openThesisModal(topicId) {
 			  <i class="bi bi-arrow-counterclockwise"></i> Доработать
 			</button>
 		  </div>`;
-	  }
+	  }*/
 
 	  // Ссылка на скачивание файла (видна и студенту, и руководителю)
 	  let fileHtml = '';
@@ -590,19 +590,49 @@ function openThesisModal(topicId) {
 		uploadStageFile(topic.id, stageKey, input.files[0]);
 		});
 	});
-	// Привязка кнопок проверки (руководитель)
-	container.querySelectorAll('[data-approve]').forEach(btn => {
-		btn.addEventListener('click', () => {
-		const comment = container.querySelector('[data-field="reviewComment"]')?.value.trim();
-		updateStage(topic.id, btn.dataset.approve, 'approved', comment);
-		});
-	});
-	container.querySelectorAll('[data-rework]').forEach(btn => {
-		btn.addEventListener('click', () => {
-		const comment = container.querySelector('[data-field="reviewComment"]')?.value.trim();
-		updateStage(topic.id, btn.dataset.rework, 'rework', comment);
-		});
-	});
+  // Привязка кнопок проверки (руководитель)
+  const btnApprove = container.querySelector('[data-field="approveStage"]');
+  const btnRework = container.querySelector('[data-field="reworkStage"]');
+  const commentInput = container.querySelector('[data-field="reviewComment"]');
+
+  // Находим текущий активный этап
+  const activeStage = state[firstActiveIdx] || state[state.length - 1];
+
+  if (btnApprove) {
+      btnApprove.addEventListener('click', () => {
+          // проверка: отправлен ли файл на проверку?
+          if (activeStage.status !== 'submitted') {
+              showNotification('Студент еще не отправил файл на этот этап', 'danger');
+              return;
+          }
+
+          const comment = commentInput ? commentInput.value.trim() : '';
+          if (!comment) {
+              showNotification('Пожалуйста, оставьте комментарий перед проверкой', 'danger');
+              return;
+          }
+          
+          updateStage(topic.id, activeStage.key, 'approved', comment);
+      });
+  }
+
+  if (btnRework) {
+      btnRework.addEventListener('click', () => {
+          // проверка: отправлен ли файл на проверку?
+          if (activeStage.status !== 'submitted') {
+              showNotification('Студент еще не отправил файл на этот этап', 'danger');
+              return;
+          }
+
+          const comment = commentInput ? commentInput.value.trim() : '';
+          if (!comment) {
+              showNotification('Пожалуйста, оставьте комментарий перед проверкой', 'danger');
+              return;
+          }
+          
+          updateStage(topic.id, activeStage.key, 'rework', comment);
+      });
+  }
 
 	bootstrap.Modal.getInstance(document.getElementById('profileModal'))?.hide();
 	bootstrap.Modal.getOrCreateInstance(document.getElementById('thesisModal')).show();
@@ -673,9 +703,9 @@ function updateStage(topicId, stageKey, newStatus, comment) {
 
   showNotification(newStatus === 'approved' ? 'Этап одобрен' : 'Этап отправлен на доработку');
   openThesisModal(topicId);
-  if (currentUser.role === 'supervisor') {
+  /*if (currentUser.role === 'supervisor') {
     setTimeout(showNotifications, 300);
-  }
+  }*/
 }
 
 // ---------- Темы ВКР ----------
